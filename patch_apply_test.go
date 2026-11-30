@@ -156,7 +156,7 @@ func TestApplyPatchErrors(t *testing.T) {
 		{"sub-attribute of no values", `[{"op":"replace","path":"phoneNumbers.type","value":"work"}]`, ErrNoTarget},
 		{"wrong type", `[{"op":"replace","path":"active","value":"yes"}]`, ErrInvalidValue},
 		{"complex attribute set to a string", `[{"op":"replace","path":"name","value":"Alice"}]`, ErrInvalidValue},
-		{"remove required userName", `[{"op":"remove","path":"userName"}]`, ErrInvalidValue},
+		{"blank userName", `[{"op":"replace","path":"userName","value":" "}]`, ErrInvalidValue},
 	}
 
 	for _, tt := range tests {

@@ -192,12 +192,23 @@ func newPatchOperation(i int, op PatchOp, rawPath string, value json.RawMessage,
 	// An attribute set to null inside a value object is unassigned
 	// (RFC 7643 section 2.5), which is what remove does.
 	if op != PatchOpRemove && bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
-		return PatchOperation{Op: PatchOpRemove, Path: path}, nil
+		op, value = PatchOpRemove, nil
+	}
+	// https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2.2
+	if op == PatchOpRemove && isRequiredTarget(path) {
+		return PatchOperation{}, patchErrorf(ScimTypeMutability, "operation %d: %s is required", i, path.Attribute)
 	}
 	if op != PatchOpRemove && isBooleanTarget(path) {
 		value = coerceBoolean(value)
 	}
 	return PatchOperation{Op: op, Path: path, Value: value}, nil
+}
+
+// isRequiredTarget reports userName, the one required attribute of the core
+// User schema.
+func isRequiredTarget(path *PatchPath) bool {
+	return path.Schema == "" && path.Filter == nil && path.SubAttribute == "" &&
+		strings.EqualFold(path.Attribute, "userName")
 }
 
 // isBooleanTarget reports the boolean attributes of the core User schema:

@@ -245,6 +245,26 @@ func TestParsePatchRequest(t *testing.T) {
 			wantErr:      "operation 0: meta is read-only",
 		},
 		{
+			name:         "remove required userName",
+			body:         `{` + patchOp + `,"Operations":[{"op":"remove","path":"UserName"}]}`,
+			wantScimType: ScimTypeMutability,
+			wantErr:      "operation 0: UserName is required",
+		},
+		{
+			name:         "userName set to null",
+			body:         `{` + patchOp + `,"Operations":[{"op":"replace","value":{"userName":null}}]}`,
+			wantScimType: ScimTypeMutability,
+			wantErr:      "operation 0: userName is required",
+		},
+		{
+			name: "extension userName is not required",
+			body: `{` + patchOp + `,"Operations":[{"op":"remove","path":"urn:example:ext:2.0:User:userName"}]}`,
+			want: []PatchOperation{{
+				Op:   PatchOpRemove,
+				Path: &PatchPath{Schema: "urn:example:ext:2.0:User", Attribute: "userName"},
+			}},
+		},
+		{
 			name: "extension id is not the core id",
 			body: `{` + patchOp + `,"Operations":[{"op":"replace","path":"urn:example:ext:2.0:User:id","value":"x"}]}`,
 			want: []PatchOperation{{
