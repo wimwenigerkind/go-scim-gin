@@ -38,6 +38,39 @@ tasks:
     cmds:
       - go test -race -count=1 ./...
 
+  compliance:
+    desc: Run the scim2-tester compliance checks against the example server
+    vars:
+      URL: http://localhost:8080/scim/v2
+    env:
+      SCIM_TOKEN: compliance
+      GIN_MODE: release
+    cmds:
+      # The example has no discovery endpoints yet, so scim2-tester reads them
+      # from testdata. The tags leave out what is not implemented: PUT,
+      # DELETE, discovery and the attributes parameter.
+      - |
+        bin="$(mktemp -d)/example"
+        go build -o "$bin" ./cmd/example
+        "$bin" > /dev/null 2>&1 &
+        pid=$!
+        # Task's shell has no kill builtin.
+        trap '/bin/kill $pid' EXIT
+        for i in $(seq 50); do
+          curl -s -o /dev/null {{.URL}}/Users && break
+          sleep 0.2
+        done
+        SCIM_CLI_HEADERS="Authorization: Bearer $SCIM_TOKEN" uvx --from scim2-cli==0.8.0 scim2 \
+          --url {{.URL}} \
+          -s testdata/compliance/schemas.json \
+          -r testdata/compliance/resource-types.json \
+          -c testdata/compliance/service-provider-config.json \
+          test \
+          --include-tags crud:create \
+          --include-tags crud:read \
+          --include-tags patch \
+          --exclude-tags crud:read:attributes
+
   check:
     desc: Check formatting, build, vet and test, as CI does
     cmds:

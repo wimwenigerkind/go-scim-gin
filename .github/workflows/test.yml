@@ -29,6 +29,24 @@ jobs:
 
       - run: task check
 
+  compliance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+
+      - uses: go-task/setup-task@v2
+        with:
+          version: 3.x
+
+      # setup-uv publishes no floating major tag.
+      - uses: astral-sh/setup-uv@v10.4.0
+
+      - run: task compliance
+
   tidy:
     runs-on: ubuntu-latest
     steps:
