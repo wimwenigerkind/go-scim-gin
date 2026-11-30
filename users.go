@@ -21,11 +21,8 @@ func (h *Handler) registerUserRoutes(g *gin.RouterGroup) {
 	g.GET("/Users/:id", h.getUser)
 	g.POST("/Users", h.createUser)
 	g.PATCH("/Users/:id", h.patchUser)
+	g.PUT("/Users/:id", h.replaceUser)
 	g.DELETE("/Users/:id", h.deleteUser)
-
-	// Registered so clients get a SCIM error instead of gin's plain-text 404
-	// until this operation exists.
-	g.PUT("/Users/:id", notImplemented)
 }
 
 func (h *Handler) listUsers(c *gin.Context) {
@@ -74,17 +71,19 @@ func (h *Handler) getUser(c *gin.Context) {
 	scimJSON(c, http.StatusOK, user)
 }
 
-func (h *Handler) createUser(c *gin.Context) {
+// bindUser reads the user of a POST or PUT body. id and meta are readOnly
+// (RFC 7643 section 3.1), so the client's values are dropped.
+func bindUser(c *gin.Context) (User, bool) {
 	var user User
 	if err := c.ShouldBindJSON(&user); err != nil {
 		scimJSON(c, http.StatusBadRequest, scimError("400", err.Error(), ScimTypeInvalidSyntax))
-		return
+		return User{}, false
 	}
 
 	// https://www.rfc-editor.org/rfc/rfc7643#section-4.1.1
 	if strings.TrimSpace(user.UserName) == "" {
 		scimJSON(c, http.StatusBadRequest, scimError("400", "userName is required", ScimTypeInvalidValue))
-		return
+		return User{}, false
 	}
 
 	if user.CommonAttributes == nil {
@@ -94,6 +93,14 @@ func (h *Handler) createUser(c *gin.Context) {
 	user.Meta = nil
 
 	user.Schemas = []Schema{SchemaCoreUser}
+	return user, true
+}
+
+func (h *Handler) createUser(c *gin.Context) {
+	user, ok := bindUser(c)
+	if !ok {
+		return
+	}
 
 	created, err := h.providers.Users.CreateUser(c.Request.Context(), user)
 	if err == nil && created == nil {
@@ -153,6 +160,26 @@ func (h *Handler) prepareUserResponse(c *gin.Context, user *User) {
 		user.Meta = &Meta{}
 	}
 	setMeta(user.Meta, userResourceType, h.resourceURL(c, userEndpoint+"/"+user.ID))
+}
+
+// https://www.rfc-editor.org/rfc/rfc7644#section-3.5.1
+func (h *Handler) replaceUser(c *gin.Context) {
+	user, ok := bindUser(c)
+	if !ok {
+		return
+	}
+
+	replaced, err := h.providers.Users.ReplaceUser(c.Request.Context(), c.Param("id"), user)
+	if err == nil && replaced == nil {
+		err = errNilResource
+	}
+	if err != nil {
+		providerError(c, err, userResourceType)
+		return
+	}
+
+	h.prepareUserResponse(c, replaced)
+	scimJSON(c, http.StatusOK, replaced)
 }
 
 // https://www.rfc-editor.org/rfc/rfc7644#section-3.6

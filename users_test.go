@@ -27,6 +27,9 @@ type fakeUserProvider struct {
 	gotPatch   []PatchOperation
 	gotDelete  string
 	createdID  string
+
+	gotReplaceID string
+	gotReplace   *User
 }
 
 func (p *fakeUserProvider) ListUsers(_ context.Context, filter *Filter) ([]User, error) {
@@ -50,6 +53,16 @@ func (p *fakeUserProvider) GetUser(_ context.Context, id string) (*User, error) 
 func (p *fakeUserProvider) PatchUser(ctx context.Context, id string, ops []PatchOperation) (*User, error) {
 	p.gotPatch = ops
 	return p.GetUser(ctx, id)
+}
+
+func (p *fakeUserProvider) ReplaceUser(ctx context.Context, id string, user User) (*User, error) {
+	p.gotReplaceID, p.gotReplace = id, &user
+	if _, err := p.GetUser(ctx, id); err != nil {
+		return nil, err
+	}
+	replaced := user
+	replaced.CommonAttributes = &CommonAttributes{ID: id, ExternalID: user.ExternalID}
+	return &replaced, nil
 }
 
 func (p *fakeUserProvider) DeleteUser(ctx context.Context, id string) error {
@@ -586,6 +599,8 @@ func (nilUserProvider) PatchUser(context.Context, string, []PatchOperation) (*Us
 	return nil, nil
 }
 
+func (nilUserProvider) ReplaceUser(context.Context, string, User) (*User, error) { return nil, nil }
+
 func TestProviderReturningNilNil(t *testing.T) {
 	r := newTestRouter(&nilUserProvider{})
 
@@ -602,6 +617,11 @@ func TestProviderReturningNilNil(t *testing.T) {
 	t.Run("patch", func(t *testing.T) {
 		body := `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"remove","path":"title"}]}`
 		w := doRequest(r, http.MethodPatch, "/scim/v2/Users/1", body, nil)
+		assertSCIMError(t, w, http.StatusInternalServerError, "")
+	})
+
+	t.Run("replace", func(t *testing.T) {
+		w := doRequest(r, http.MethodPut, "/scim/v2/Users/1", `{"userName":"a"}`, nil)
 		assertSCIMError(t, w, http.StatusInternalServerError, "")
 	})
 }
@@ -634,11 +654,61 @@ func TestActiveIsOptional(t *testing.T) {
 	})
 }
 
-func TestUnsupportedOperations(t *testing.T) {
-	r := newTestRouter(&fakeUserProvider{})
+func TestReplaceUser(t *testing.T) {
+	alice := User{CommonAttributes: &CommonAttributes{ID: "1"}, UserName: "alice", Password: "hunter2"}
 
-	w := doRequest(r, http.MethodPut, "/scim/v2/Users/1", `{}`, nil)
-	assertSCIMError(t, w, http.StatusNotImplemented, "")
+	t.Run("replaces", func(t *testing.T) {
+		provider := &fakeUserProvider{users: []User{alice}}
+		body := `{
+			"schemas": ["something:else"],
+			"id": "2",
+			"externalId": "ext-1",
+			"meta": {"location": "http://evil.example/x"},
+			"userName": "alice2",
+			"password": "hunter3"
+		}`
+		w := doRequest(newTestRouter(provider), http.MethodPut, "/scim/v2/Users/1", body, nil)
+
+		assertSCIMResponse(t, w, http.StatusOK)
+		if provider.gotReplaceID != "1" {
+			t.Errorf("provider got id %q", provider.gotReplaceID)
+		}
+		got := provider.gotReplace
+		if got.ID != "" || got.Meta != nil || got.ExternalID != "ext-1" || got.UserName != "alice2" {
+			t.Errorf("provider got %+v %+v", got, got.CommonAttributes)
+		}
+		if !reflect.DeepEqual(got.Schemas, []Schema{SchemaCoreUser}) {
+			t.Errorf("provider got schemas %v", got.Schemas)
+		}
+		resp := decode[map[string]any](t, w)
+		if resp["userName"] != "alice2" || resp["id"] != "1" || resp["password"] != nil {
+			t.Errorf("response = %v", resp)
+		}
+		if meta, _ := resp["meta"].(map[string]any); meta["location"] != "http://example.com/scim/v2/Users/1" {
+			t.Errorf("meta = %v", resp["meta"])
+		}
+	})
+
+	tests := []struct {
+		name     string
+		provider *fakeUserProvider
+		body     string
+		status   int
+		scimType ScimType
+	}{
+		{"invalid json", &fakeUserProvider{users: []User{alice}}, `{"userName":`, http.StatusBadRequest, ScimTypeInvalidSyntax},
+		{"missing userName", &fakeUserProvider{users: []User{alice}}, `{"displayName":"Alice"}`, http.StatusBadRequest, ScimTypeInvalidValue},
+		{"unknown user", &fakeUserProvider{}, `{"userName":"alice"}`, http.StatusNotFound, ""},
+		{"userName taken", &fakeUserProvider{users: []User{alice}, err: ErrConflict}, `{"userName":"bob"}`, http.StatusConflict, ScimTypeUniqueness},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := doRequest(newTestRouter(tt.provider), http.MethodPut, "/scim/v2/Users/1", tt.body, nil)
+
+			assertSCIMError(t, w, tt.status, tt.scimType)
+		})
+	}
 }
 
 func TestDeleteUser(t *testing.T) {

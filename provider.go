@@ -30,7 +30,10 @@ type UserProvider interface {
 	CreateUser(ctx context.Context, user User) (*User, error)
 
 	// ReplaceUser https://www.rfc-editor.org/rfc/rfc7644#section-3.5.1
-	// ReplaceUser(ctx context.Context, id string, user User) (*User, error)
+	// user replaces the stored user as a whole: attributes it leaves out
+	// are cleared. Return ErrConflict when its userName belongs to another
+	// user.
+	ReplaceUser(ctx context.Context, id string, user User) (*User, error)
 
 	// PatchUser https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2
 	// The operations are validated; apply them in order and all or none of

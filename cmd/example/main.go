@@ -121,6 +121,28 @@ func (m *memoryUsers) PatchUser(_ context.Context, id string, ops []scim.PatchOp
 	return &patched, nil
 }
 
+func (m *memoryUsers) ReplaceUser(_ context.Context, id string, user scim.User) (*scim.User, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	stored, ok := m.users[id]
+	if !ok {
+		return nil, scim.ErrNotFound
+	}
+	for otherID, u := range m.users {
+		if otherID != id && strings.EqualFold(u.UserName, user.UserName) {
+			return nil, scim.ErrConflict
+		}
+	}
+
+	now := time.Now().UTC()
+	user.ID = id
+	user.Meta = &scim.Meta{Created: stored.Meta.Created, LastModified: &now}
+	m.users[id] = user
+	replaced := clone(user)
+	return &replaced, nil
+}
+
 func (m *memoryUsers) DeleteUser(_ context.Context, id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
