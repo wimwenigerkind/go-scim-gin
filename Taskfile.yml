@@ -60,6 +60,7 @@ tasks:
         SCIM_CLI_HEADERS="Authorization: Bearer $SCIM_TOKEN" uvx --from scim2-cli==0.8.0 scim2 \
           --url {{.URL}} \
           test \
+          --strict \
           --include-tags discovery \
           --include-tags crud:create \
           --include-tags crud:read \
