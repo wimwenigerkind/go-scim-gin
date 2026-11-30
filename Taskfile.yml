@@ -52,10 +52,8 @@ tasks:
       - |
         bin="$(mktemp -d)/example"
         go build -o "$bin" ./cmd/example
+        # Task's shell stops the server when the script ends.
         "$bin" > /dev/null 2>&1 &
-        pid=$!
-        # Task's shell has no kill builtin.
-        trap '/bin/kill $pid' EXIT
         for i in $(seq 50); do
           curl -s -o /dev/null {{.URL}}/Users && break
           sleep 0.2
