@@ -46,7 +46,6 @@ tasks:
       SCIM_TOKEN: compliance
       GIN_MODE: release
     cmds:
-      # The tags leave out what is not implemented: the attributes parameter.
       - |
         bin="$(mktemp -d)/example"
         go build -o "$bin" ./cmd/example
@@ -65,8 +64,7 @@ tasks:
           --include-tags crud:read \
           --include-tags crud:update \
           --include-tags crud:delete \
-          --include-tags patch \
-          --exclude-tags crud:read:attributes
+          --include-tags patch
 
   check:
     desc: Check formatting, build, vet and test, as CI does

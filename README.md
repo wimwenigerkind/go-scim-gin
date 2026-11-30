@@ -12,6 +12,7 @@ implementing [RFC 7643](https://www.rfc-editor.org/rfc/rfc7643) (Schema) and
 
 - [x] `GET    /scim/v2/Users` list ([RFC 7644 §3.4.2](https://www.rfc-editor.org/rfc/rfc7644#section-3.4.2))
 - [x] `GET    /scim/v2/Users/:id` read ([RFC 7644 §3.4.1](https://www.rfc-editor.org/rfc/rfc7644#section-3.4.1))
+- [x] `POST   /scim/v2/Users/.search` and `/scim/v2/.search` search ([RFC 7644 §3.4.3](https://www.rfc-editor.org/rfc/rfc7644#section-3.4.3))
 - [x] `POST   /scim/v2/Users` create ([RFC 7644 §3.3](https://www.rfc-editor.org/rfc/rfc7644#section-3.3))
 - [x] `PUT    /scim/v2/Users/:id` replace ([RFC 7644 §3.5.1](https://www.rfc-editor.org/rfc/rfc7644#section-3.5.1))
 - [x] `PATCH  /scim/v2/Users/:id` partial update ([RFC 7644 §3.5.2](https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2))
@@ -26,6 +27,7 @@ implementing [RFC 7643](https://www.rfc-editor.org/rfc/rfc7643) (Schema) and
 - [x] SCIM error responses ([RFC 7644 §3.12](https://www.rfc-editor.org/rfc/rfc7644#section-3.12))
 - [x] `WWW-Authenticate` on 401 ([RFC 7235 §4.1](https://www.rfc-editor.org/rfc/rfc7235#section-4.1))
 - [x] Filter single `attr op value` and `attr pr` ([RFC 7644 §3.4.2.2](https://www.rfc-editor.org/rfc/rfc7644#section-3.4.2.2))
+- [x] `attributes` and `excludedAttributes` ([RFC 7644 §3.9](https://www.rfc-editor.org/rfc/rfc7644#section-3.9))
 - [x] `/ServiceProviderConfig`, `/ResourceTypes` and `/Schemas` ([RFC 7644 §4](https://www.rfc-editor.org/rfc/rfc7644#section-4))
 - [ ] Compound filters (`and`, `or`, `not`, value paths)
 - [ ] Pagination and sorting
