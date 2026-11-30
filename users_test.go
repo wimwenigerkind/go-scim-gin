@@ -24,6 +24,7 @@ type fakeUserProvider struct {
 	gotFilter  *Filter
 	listCalled bool
 	gotCreate  *User
+	gotPatch   []PatchOperation
 	createdID  string
 }
 
@@ -43,6 +44,11 @@ func (p *fakeUserProvider) GetUser(_ context.Context, id string) (*User, error) 
 		}
 	}
 	return nil, ErrNotFound
+}
+
+func (p *fakeUserProvider) PatchUser(ctx context.Context, id string, ops []PatchOperation) (*User, error) {
+	p.gotPatch = ops
+	return p.GetUser(ctx, id)
 }
 
 func (p *fakeUserProvider) CreateUser(_ context.Context, user User) (*User, error) {
@@ -562,6 +568,10 @@ func (nilUserProvider) GetUser(context.Context, string) (*User, error) { return 
 
 func (nilUserProvider) CreateUser(context.Context, User) (*User, error) { return nil, nil }
 
+func (nilUserProvider) PatchUser(context.Context, string, []PatchOperation) (*User, error) {
+	return nil, nil
+}
+
 func TestProviderReturningNilNil(t *testing.T) {
 	r := newTestRouter(&nilUserProvider{})
 
@@ -572,6 +582,12 @@ func TestProviderReturningNilNil(t *testing.T) {
 
 	t.Run("create", func(t *testing.T) {
 		w := doRequest(r, http.MethodPost, "/scim/v2/Users", `{"userName":"a"}`, nil)
+		assertSCIMError(t, w, http.StatusInternalServerError, "")
+	})
+
+	t.Run("patch", func(t *testing.T) {
+		body := `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"remove","path":"title"}]}`
+		w := doRequest(r, http.MethodPatch, "/scim/v2/Users/1", body, nil)
 		assertSCIMError(t, w, http.StatusInternalServerError, "")
 	})
 }
@@ -607,10 +623,82 @@ func TestActiveIsOptional(t *testing.T) {
 func TestUnsupportedOperations(t *testing.T) {
 	r := newTestRouter(&fakeUserProvider{})
 
-	for _, method := range []string{http.MethodPut, http.MethodPatch, http.MethodDelete} {
+	for _, method := range []string{http.MethodPut, http.MethodDelete} {
 		t.Run(method, func(t *testing.T) {
 			w := doRequest(r, method, "/scim/v2/Users/1", `{}`, nil)
 			assertSCIMError(t, w, http.StatusNotImplemented, "")
 		})
 	}
+}
+
+func TestPatchUser(t *testing.T) {
+	alice := User{CommonAttributes: &CommonAttributes{ID: "1"}, UserName: "alice"}
+
+	t.Run("operations reach the provider", func(t *testing.T) {
+		provider := &fakeUserProvider{users: []User{alice}}
+		r := newTestRouter(provider)
+		body := `{
+			"schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+			"Operations": [
+				{"op": "Replace", "path": "active", "value": false},
+				{"op": "remove", "path": "emails[type eq \"work\"]"}
+			]
+		}`
+		w := doRequest(r, http.MethodPatch, "/scim/v2/Users/1", body, nil)
+
+		assertSCIMResponse(t, w, http.StatusOK)
+		if got := decode[User](t, w); got.UserName != "alice" || got.Meta.Location == "" {
+			t.Errorf("response user = %+v", got)
+		}
+		want := []PatchOperation{
+			{Op: PatchOpReplace, Path: &PatchPath{Attribute: "active"}, Value: json.RawMessage("false")},
+			{Op: PatchOpRemove, Path: &PatchPath{
+				Attribute: "emails",
+				Filter:    &Filter{Field: "type", Operator: FilterOperatorEqual, Value: "work", ValueType: FilterValueString},
+			}},
+		}
+		if !reflect.DeepEqual(provider.gotPatch, want) {
+			t.Errorf("provider got %+v, want %+v", provider.gotPatch, want)
+		}
+	})
+
+	tests := []struct {
+		name     string
+		body     string
+		status   int
+		scimType ScimType
+	}{
+		{"invalid json", `{"schemas":`, http.StatusBadRequest, ScimTypeInvalidSyntax},
+		{"missing PatchOp schema", `{"schemas":[],"Operations":[{"op":"remove","path":"title"}]}`, http.StatusBadRequest, ScimTypeInvalidSyntax},
+		{"remove without path", `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"remove"}]}`, http.StatusBadRequest, ScimTypeNoTarget},
+		{"invalid path", `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"remove","path":"emails[type eq]"}]}`, http.StatusBadRequest, ScimTypeInvalidPath},
+		{"read-only attribute", `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"id","value":"2"}]}`, http.StatusBadRequest, ScimTypeMutability},
+		{"unknown user", `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"remove","path":"title"}]}`, http.StatusNotFound, ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			provider := &fakeUserProvider{}
+			r := newTestRouter(provider)
+			w := doRequest(r, http.MethodPatch, "/scim/v2/Users/1", tt.body, nil)
+
+			assertSCIMError(t, w, tt.status, tt.scimType)
+			if tt.status == http.StatusBadRequest && provider.gotPatch != nil {
+				t.Error("provider was called despite an invalid request")
+			}
+		})
+	}
+
+	t.Run("password is not returned", func(t *testing.T) {
+		stored := alice
+		stored.Password = "hunter2"
+		r := newTestRouter(&fakeUserProvider{users: []User{stored}})
+		body := `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"replace","path":"password","value":"hunter2"}]}`
+		w := doRequest(r, http.MethodPatch, "/scim/v2/Users/1", body, nil)
+
+		assertSCIMResponse(t, w, http.StatusOK)
+		if strings.Contains(w.Body.String(), "hunter2") {
+			t.Errorf("response contains the password: %s", w.Body.String())
+		}
+	})
 }

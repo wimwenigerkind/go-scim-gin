@@ -33,7 +33,9 @@ type UserProvider interface {
 	// ReplaceUser(ctx context.Context, id string, user User) (*User, error)
 
 	// PatchUser https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2
-	// PatchUser(ctx context.Context, id string, ops []Operation) (*User, error)
+	// The operations are validated; apply them in order and all or none of
+	// them, then return the updated user.
+	PatchUser(ctx context.Context, id string, ops []PatchOperation) (*User, error)
 
 	// DeleteUser https://www.rfc-editor.org/rfc/rfc7644#section-3.6
 	// DeleteUser(ctx context.Context, id string) error

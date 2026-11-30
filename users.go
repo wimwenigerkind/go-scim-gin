@@ -20,11 +20,11 @@ func (h *Handler) registerUserRoutes(g *gin.RouterGroup) {
 	g.GET("/Users", h.listUsers)
 	g.GET("/Users/:id", h.getUser)
 	g.POST("/Users", h.createUser)
+	g.PATCH("/Users/:id", h.patchUser)
 
 	// Registered so clients get a SCIM error instead of gin's plain-text 404
 	// until these operations exist.
 	g.PUT("/Users/:id", notImplemented)
-	g.PATCH("/Users/:id", notImplemented)
 	g.DELETE("/Users/:id", notImplemented)
 }
 
@@ -112,6 +112,34 @@ func (h *Handler) createUser(c *gin.Context) {
 	h.prepareUserResponse(c, created)
 	c.Header("Location", created.Meta.Location)
 	scimJSON(c, http.StatusCreated, created)
+}
+
+func (h *Handler) patchUser(c *gin.Context) {
+	var req patchRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		scimJSON(c, http.StatusBadRequest, scimError("400", err.Error(), ScimTypeInvalidSyntax))
+		return
+	}
+
+	ops, perr := parsePatchRequest(req, SchemaCoreUser)
+	if perr != nil {
+		scimJSON(c, http.StatusBadRequest, scimError("400", perr.msg, perr.scimType))
+		return
+	}
+
+	user, err := h.providers.Users.PatchUser(c.Request.Context(), c.Param("id"), ops)
+	if err == nil && user == nil {
+		err = errNilResource
+	}
+	if err != nil {
+		providerError(c, err, userResourceType)
+		return
+	}
+
+	// https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2: 200 with the
+	// whole resource.
+	h.prepareUserResponse(c, user)
+	scimJSON(c, http.StatusOK, user)
 }
 
 func (h *Handler) prepareUserResponse(c *gin.Context, user *User) {

@@ -14,7 +14,7 @@ implementing [RFC 7643](https://www.rfc-editor.org/rfc/rfc7643) (Schema) and
 - [x] `GET    /scim/v2/Users/:id` read ([RFC 7644 §3.4.1](https://www.rfc-editor.org/rfc/rfc7644#section-3.4.1))
 - [x] `POST   /scim/v2/Users` create ([RFC 7644 §3.3](https://www.rfc-editor.org/rfc/rfc7644#section-3.3))
 - [ ] `PUT    /scim/v2/Users/:id` replace ([RFC 7644 §3.5.1](https://www.rfc-editor.org/rfc/rfc7644#section-3.5.1))
-- [ ] `PATCH  /scim/v2/Users/:id` partial update ([RFC 7644 §3.5.2](https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2))
+- [x] `PATCH  /scim/v2/Users/:id` partial update ([RFC 7644 §3.5.2](https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2))
 - [ ] `DELETE /scim/v2/Users/:id` delete ([RFC 7644 §3.6](https://www.rfc-editor.org/rfc/rfc7644#section-3.6))
 
 ### Protocol

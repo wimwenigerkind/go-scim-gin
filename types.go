@@ -13,6 +13,9 @@ const (
 
 	// SchemaError https://www.rfc-editor.org/rfc/rfc7644#section-3.12
 	SchemaError Schema = "urn:ietf:params:scim:api:messages:2.0:Error"
+
+	// SchemaPatchOp https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2
+	SchemaPatchOp Schema = "urn:ietf:params:scim:api:messages:2.0:PatchOp"
 )
 
 // Meta https://www.rfc-editor.org/rfc/rfc7643#section-3.1
