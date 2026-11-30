@@ -242,7 +242,7 @@ func TestListUsers(t *testing.T) {
 		w := doRequest(r, http.MethodGet, "/scim/v2/Users", "", nil)
 
 		assertSCIMResponse(t, w, http.StatusOK)
-		got := decode[ListResponse](t, w)
+		got := decode[ListResponse[User]](t, w)
 		if !reflect.DeepEqual(got.Schemas, []Schema{SchemaListResponse}) {
 			t.Errorf("schemas = %v", got.Schemas)
 		}
@@ -300,6 +300,13 @@ func TestListUsers(t *testing.T) {
 
 	t.Run("too many results", func(t *testing.T) {
 		r := newTestRouter(&fakeUserProvider{err: ErrTooMany})
+		w := doRequest(r, http.MethodGet, "/scim/v2/Users", "", nil)
+
+		assertSCIMError(t, w, http.StatusBadRequest, ScimTypeTooMany)
+	})
+
+	t.Run("more users than maxResults", func(t *testing.T) {
+		r := newTestRouter(&fakeUserProvider{users: make([]User, maxResults+1)})
 		w := doRequest(r, http.MethodGet, "/scim/v2/Users", "", nil)
 
 		assertSCIMError(t, w, http.StatusBadRequest, ScimTypeTooMany)
@@ -515,7 +522,7 @@ func TestSchemasAreAlwaysReturned(t *testing.T) {
 
 	t.Run("list fills missing schemas", func(t *testing.T) {
 		r := newTestRouter(&fakeUserProvider{users: []User{{UserName: "a"}}})
-		got := decode[ListResponse](t, doRequest(r, http.MethodGet, "/scim/v2/Users", "", nil))
+		got := decode[ListResponse[User]](t, doRequest(r, http.MethodGet, "/scim/v2/Users", "", nil))
 		if !reflect.DeepEqual(got.Resources[0].Schemas, core) {
 			t.Errorf("schemas = %v, want %v", got.Resources[0].Schemas, core)
 		}

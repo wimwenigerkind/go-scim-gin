@@ -26,6 +26,7 @@ implementing [RFC 7643](https://www.rfc-editor.org/rfc/rfc7643) (Schema) and
 - [x] SCIM error responses ([RFC 7644 §3.12](https://www.rfc-editor.org/rfc/rfc7644#section-3.12))
 - [x] `WWW-Authenticate` on 401 ([RFC 7235 §4.1](https://www.rfc-editor.org/rfc/rfc7235#section-4.1))
 - [x] Filter single `attr op value` and `attr pr` ([RFC 7644 §3.4.2.2](https://www.rfc-editor.org/rfc/rfc7644#section-3.4.2.2))
+- [x] `/ServiceProviderConfig`, `/ResourceTypes` and `/Schemas` ([RFC 7644 §4](https://www.rfc-editor.org/rfc/rfc7644#section-4))
 - [ ] Compound filters (`and`, `or`, `not`, value paths)
 - [ ] Pagination and sorting
 

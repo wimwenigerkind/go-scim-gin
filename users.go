@@ -46,21 +46,16 @@ func (h *Handler) listUsers(c *gin.Context) {
 		return
 	}
 
-	if users == nil {
-		users = []User{}
+	if len(users) > maxResults {
+		providerError(c, ErrTooMany, userResourceType)
+		return
 	}
 
 	for i := range users {
 		h.prepareUserResponse(c, &users[i])
 	}
 
-	scimJSON(c, http.StatusOK, ListResponse{
-		Schemas:      []Schema{SchemaListResponse},
-		TotalResults: len(users),
-		StartIndex:   1,
-		ItemsPerPage: len(users),
-		Resources:    users,
-	})
+	scimJSON(c, http.StatusOK, newListResponse(users))
 }
 
 func (h *Handler) getUser(c *gin.Context) {

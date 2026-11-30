@@ -166,10 +166,24 @@ type User struct {
 	Addresses []Address `json:"addresses,omitempty"`
 }
 
-type ListResponse struct {
+// ListResponse https://www.rfc-editor.org/rfc/rfc7644#section-3.4.2
+type ListResponse[T any] struct {
 	Schemas      []Schema `json:"schemas"`
 	TotalResults int      `json:"totalResults"`
 	StartIndex   int      `json:"startIndex"`
 	ItemsPerPage int      `json:"itemsPerPage"`
-	Resources    []User   `json:"Resources"`
+	Resources    []T      `json:"Resources"`
+}
+
+func newListResponse[T any](resources []T) ListResponse[T] {
+	if resources == nil {
+		resources = []T{}
+	}
+	return ListResponse[T]{
+		Schemas:      []Schema{SchemaListResponse},
+		TotalResults: len(resources),
+		StartIndex:   1,
+		ItemsPerPage: len(resources),
+		Resources:    resources,
+	}
 }

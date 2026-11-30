@@ -40,6 +40,7 @@ func (h *Handler) RegisterRoutes(r gin.IRouter) {
 	// Includes the prefixes of the router the caller passed in, so locations
 	// stay correct when the routes are mounted below a group like /api.
 	h.basePath = g.BasePath()
+	h.registerDiscoveryRoutes(g)
 	h.registerUserRoutes(g)
 }
 
