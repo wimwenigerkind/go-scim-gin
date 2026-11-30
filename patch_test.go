@@ -158,6 +158,28 @@ func TestParsePatchRequest(t *testing.T) {
 			}},
 		},
 		{
+			name: "primary inside a list value",
+			body: `{` + patchOp + `,"Operations":[{"op":"add","path":"roles","value":[{"value":"admin","Primary":"True"}]}]}`,
+			want: []PatchOperation{{Op: PatchOpAdd, Path: &PatchPath{Attribute: "roles"}, Value: json.RawMessage(`[{"Primary":true,"value":"admin"}]`)}},
+		},
+		{
+			name: "primary inside a filtered value",
+			body: `{` + patchOp + `,"Operations":[{"op":"replace","path":"emails[type eq \"work\"]","value":{"value":"a@x","primary":"false"}}]}`,
+			want: []PatchOperation{{
+				Op: PatchOpReplace,
+				Path: &PatchPath{
+					Attribute: "emails",
+					Filter:    &Filter{Field: "type", Operator: FilterOperatorEqual, Value: "work", ValueType: FilterValueString},
+				},
+				Value: json.RawMessage(`{"primary":false,"value":"a@x"}`),
+			}},
+		},
+		{
+			name: "value without primary strings is kept as sent",
+			body: `{` + patchOp + `,"Operations":[{"op":"add","path":"roles","value":[{"value":"admin", "primary":true}]}]}`,
+			want: []PatchOperation{{Op: PatchOpAdd, Path: &PatchPath{Attribute: "roles"}, Value: json.RawMessage(`[{"value":"admin", "primary":true}]`)}},
+		},
+		{
 			name: "string False is kept for a string attribute",
 			body: `{` + patchOp + `,"Operations":[{"op":"replace","path":"nickName","value":"False"}]}`,
 			want: []PatchOperation{{Op: PatchOpReplace, Path: &PatchPath{Attribute: "nickName"}, Value: json.RawMessage(`"False"`)}},

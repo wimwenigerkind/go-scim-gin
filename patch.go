@@ -198,8 +198,13 @@ func newPatchOperation(i int, op PatchOp, rawPath string, value json.RawMessage,
 	if op == PatchOpRemove && isRequiredTarget(path) {
 		return PatchOperation{}, patchErrorf(ScimTypeMutability, "operation %d: %s is required", i, path.Attribute)
 	}
-	if op != PatchOpRemove && isBooleanTarget(path) {
-		value = coerceBoolean(value)
+	if op != PatchOpRemove {
+		switch {
+		case isBooleanTarget(path):
+			value = coerceBoolean(value)
+		case path.Schema == "" && path.SubAttribute == "":
+			value = coerceNestedPrimary(value)
+		}
 	}
 	return PatchOperation{Op: op, Path: path, Value: value}, nil
 }
@@ -238,6 +243,47 @@ func coerceBoolean(value json.RawMessage) json.RawMessage {
 		return json.RawMessage("false")
 	}
 	return value
+}
+
+// coerceNestedPrimary applies coerceBoolean to the primary sub-attribute
+// inside a value, as in {"path":"roles","value":[{"primary":"True"}]}. The
+// value is only rewritten when something was coerced.
+func coerceNestedPrimary(value json.RawMessage) json.RawMessage {
+	var items []map[string]json.RawMessage
+	single := false
+	if json.Unmarshal(value, &items) != nil {
+		var item map[string]json.RawMessage
+		if json.Unmarshal(value, &item) != nil {
+			return value
+		}
+		items, single = []map[string]json.RawMessage{item}, true
+	}
+
+	changed := false
+	for _, item := range items {
+		for k, v := range item {
+			if !strings.EqualFold(k, "primary") {
+				continue
+			}
+			if coerced := coerceBoolean(v); !bytes.Equal(coerced, v) {
+				item[k] = coerced
+				changed = true
+			}
+		}
+	}
+	if !changed {
+		return value
+	}
+
+	var out any = items
+	if single {
+		out = items[0]
+	}
+	coerced, err := json.Marshal(out)
+	if err != nil {
+		return value
+	}
+	return coerced
 }
 
 type objectMember struct {

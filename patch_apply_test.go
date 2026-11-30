@@ -75,7 +75,7 @@ func TestApplyPatch(t *testing.T) {
 		{"add to multi-valued attribute appends", `[{"op":"add","path":"emails","value":[{"type":"other","value":"a@other.example"}]}]`, func(u *User) {
 			u.Emails = append(u.Emails, MultiValuedAttributes{Type: "other", Value: "a@other.example"})
 		}},
-		{"add to roles", `[{"op":"add","path":"roles","value":[{"value":"admin","primary":true}]}]`, func(u *User) {
+		{"add to roles", `[{"op":"add","path":"roles","value":[{"value":"admin","primary":"True"}]}]`, func(u *User) {
 			u.Roles = []MultiValuedAttributes{{Value: "admin", Primary: true}}
 		}},
 		{"add an existing value does not duplicate it", `[{"op":"add","path":"emails","value":{"type":"home","value":"alice@home.example"}}]`, func(*User) {}},
