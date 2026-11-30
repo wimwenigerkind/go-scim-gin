@@ -689,6 +689,28 @@ func TestPatchUser(t *testing.T) {
 		})
 	}
 
+	providerErrors := []struct {
+		err      error
+		scimType ScimType
+	}{
+		{fmt.Errorf("active must be a boolean: %w", ErrInvalidValue), ScimTypeInvalidValue},
+		{fmt.Errorf("nickName is not supported: %w", ErrInvalidPath), ScimTypeInvalidPath},
+		{fmt.Errorf("no email of type work: %w", ErrNoTarget), ScimTypeNoTarget},
+	}
+
+	for _, tt := range providerErrors {
+		t.Run(string(tt.scimType)+" from provider", func(t *testing.T) {
+			r := newTestRouter(&fakeUserProvider{users: []User{alice}, err: tt.err})
+			body := `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"remove","path":"title"}]}`
+			w := doRequest(r, http.MethodPatch, "/scim/v2/Users/1", body, nil)
+
+			assertSCIMError(t, w, http.StatusBadRequest, tt.scimType)
+			if got := decode[map[string]any](t, w); got["detail"] != tt.err.Error() {
+				t.Errorf("detail = %v, want %q", got["detail"], tt.err.Error())
+			}
+		})
+	}
+
 	t.Run("password is not returned", func(t *testing.T) {
 		stored := alice
 		stored.Password = "hunter2"

@@ -93,6 +93,12 @@ func providerError(c *gin.Context, err error, resourceType string) {
 		scimJSON(c, http.StatusBadRequest, scimError("400", "Too many results, narrow the filter", ScimTypeTooMany))
 	case errors.Is(err, ErrUnsupportedFilter):
 		scimJSON(c, http.StatusBadRequest, scimError("400", err.Error(), ScimTypeInvalidFilter))
+	case errors.Is(err, ErrInvalidValue):
+		scimJSON(c, http.StatusBadRequest, scimError("400", err.Error(), ScimTypeInvalidValue))
+	case errors.Is(err, ErrInvalidPath):
+		scimJSON(c, http.StatusBadRequest, scimError("400", err.Error(), ScimTypeInvalidPath))
+	case errors.Is(err, ErrNoTarget):
+		scimJSON(c, http.StatusBadRequest, scimError("400", err.Error(), ScimTypeNoTarget))
 	default:
 		_ = c.Error(err)
 		scimJSON(c, http.StatusInternalServerError, scimError("500", "Internal server error"))

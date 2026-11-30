@@ -60,8 +60,10 @@ handler := scim.NewHandler(providers, token,
 ### Provider errors
 
 Return these from a provider, wrapped or not, to get the matching response.
-Any other error becomes a 500; its text goes to `c.Errors` for your logging
-middleware, not to the client.
+The messages of the `invalidFilter`, `invalidValue`, `invalidPath` and
+`noTarget` errors are returned to the client, so wrap them with what the
+client got wrong, not with a database error. Any other error becomes a 500;
+its text goes to `c.Errors` for your logging middleware, not to the client.
 
 | Error                       | Response                 |
 |-----------------------------|--------------------------|
@@ -69,6 +71,9 @@ middleware, not to the client.
 | `scim.ErrConflict`          | 409 `uniqueness`         |
 | `scim.ErrTooMany`           | 400 `tooMany`            |
 | `scim.ErrUnsupportedFilter` | 400 `invalidFilter`      |
+| `scim.ErrInvalidValue`      | 400 `invalidValue`       |
+| `scim.ErrInvalidPath`       | 400 `invalidPath`        |
+| `scim.ErrNoTarget`          | 400 `noTarget`           |
 
 ## License
 
