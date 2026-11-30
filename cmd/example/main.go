@@ -121,6 +121,17 @@ func (m *memoryUsers) PatchUser(_ context.Context, id string, ops []scim.PatchOp
 	return &patched, nil
 }
 
+func (m *memoryUsers) DeleteUser(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if _, ok := m.users[id]; !ok {
+		return scim.ErrNotFound
+	}
+	delete(m.users, id)
+	return nil
+}
+
 // clone copies the pointers the handler writes to, such as meta, so that a
 // response never changes the stored user.
 func clone(u scim.User) scim.User {

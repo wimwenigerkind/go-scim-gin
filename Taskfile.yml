@@ -46,8 +46,8 @@ tasks:
       SCIM_TOKEN: compliance
       GIN_MODE: release
     cmds:
-      # The tags leave out what is not implemented: PUT, DELETE and the
-      # attributes parameter.
+      # The tags leave out what is not implemented: PUT and the attributes
+      # parameter.
       - |
         bin="$(mktemp -d)/example"
         go build -o "$bin" ./cmd/example
@@ -64,6 +64,7 @@ tasks:
           --include-tags discovery \
           --include-tags crud:create \
           --include-tags crud:read \
+          --include-tags crud:delete \
           --include-tags patch \
           --exclude-tags crud:read:attributes
 

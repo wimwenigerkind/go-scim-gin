@@ -38,5 +38,7 @@ type UserProvider interface {
 	PatchUser(ctx context.Context, id string, ops []PatchOperation) (*User, error)
 
 	// DeleteUser https://www.rfc-editor.org/rfc/rfc7644#section-3.6
-	// DeleteUser(ctx context.Context, id string) error
+	// Return ErrNotFound for an unknown id, also for one deleted before:
+	// the user must no longer be returned by any operation.
+	DeleteUser(ctx context.Context, id string) error
 }

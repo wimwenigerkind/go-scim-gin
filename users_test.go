@@ -25,6 +25,7 @@ type fakeUserProvider struct {
 	listCalled bool
 	gotCreate  *User
 	gotPatch   []PatchOperation
+	gotDelete  string
 	createdID  string
 }
 
@@ -49,6 +50,12 @@ func (p *fakeUserProvider) GetUser(_ context.Context, id string) (*User, error) 
 func (p *fakeUserProvider) PatchUser(ctx context.Context, id string, ops []PatchOperation) (*User, error) {
 	p.gotPatch = ops
 	return p.GetUser(ctx, id)
+}
+
+func (p *fakeUserProvider) DeleteUser(ctx context.Context, id string) error {
+	p.gotDelete = id
+	_, err := p.GetUser(ctx, id)
+	return err
 }
 
 func (p *fakeUserProvider) CreateUser(_ context.Context, user User) (*User, error) {
@@ -630,12 +637,36 @@ func TestActiveIsOptional(t *testing.T) {
 func TestUnsupportedOperations(t *testing.T) {
 	r := newTestRouter(&fakeUserProvider{})
 
-	for _, method := range []string{http.MethodPut, http.MethodDelete} {
-		t.Run(method, func(t *testing.T) {
-			w := doRequest(r, method, "/scim/v2/Users/1", `{}`, nil)
-			assertSCIMError(t, w, http.StatusNotImplemented, "")
-		})
-	}
+	w := doRequest(r, http.MethodPut, "/scim/v2/Users/1", `{}`, nil)
+	assertSCIMError(t, w, http.StatusNotImplemented, "")
+}
+
+func TestDeleteUser(t *testing.T) {
+	alice := User{CommonAttributes: &CommonAttributes{ID: "1"}, UserName: "alice"}
+
+	t.Run("deletes", func(t *testing.T) {
+		provider := &fakeUserProvider{users: []User{alice}}
+		w := doRequest(newTestRouter(provider), http.MethodDelete, "/scim/v2/Users/1", "", nil)
+
+		if w.Code != http.StatusNoContent || w.Body.Len() != 0 {
+			t.Fatalf("status = %d, body %q, want 204 without body", w.Code, w.Body.String())
+		}
+		if provider.gotDelete != "1" {
+			t.Errorf("provider got id %q", provider.gotDelete)
+		}
+	})
+
+	t.Run("unknown user", func(t *testing.T) {
+		w := doRequest(newTestRouter(&fakeUserProvider{}), http.MethodDelete, "/scim/v2/Users/1", "", nil)
+
+		assertSCIMError(t, w, http.StatusNotFound, "")
+	})
+
+	t.Run("provider error", func(t *testing.T) {
+		w := doRequest(newTestRouter(&fakeUserProvider{err: errors.New("boom")}), http.MethodDelete, "/scim/v2/Users/1", "", nil)
+
+		assertSCIMError(t, w, http.StatusInternalServerError, "")
+	})
 }
 
 func TestPatchUser(t *testing.T) {

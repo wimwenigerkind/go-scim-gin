@@ -21,11 +21,11 @@ func (h *Handler) registerUserRoutes(g *gin.RouterGroup) {
 	g.GET("/Users/:id", h.getUser)
 	g.POST("/Users", h.createUser)
 	g.PATCH("/Users/:id", h.patchUser)
+	g.DELETE("/Users/:id", h.deleteUser)
 
 	// Registered so clients get a SCIM error instead of gin's plain-text 404
-	// until these operations exist.
+	// until this operation exists.
 	g.PUT("/Users/:id", notImplemented)
-	g.DELETE("/Users/:id", notImplemented)
 }
 
 func (h *Handler) listUsers(c *gin.Context) {
@@ -153,4 +153,13 @@ func (h *Handler) prepareUserResponse(c *gin.Context, user *User) {
 		user.Meta = &Meta{}
 	}
 	setMeta(user.Meta, userResourceType, h.resourceURL(c, userEndpoint+"/"+user.ID))
+}
+
+// https://www.rfc-editor.org/rfc/rfc7644#section-3.6
+func (h *Handler) deleteUser(c *gin.Context) {
+	if err := h.providers.Users.DeleteUser(c.Request.Context(), c.Param("id")); err != nil {
+		providerError(c, err, userResourceType)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
