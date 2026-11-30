@@ -57,6 +57,27 @@ handler := scim.NewHandler(providers, token,
 	scim.WithBaseURL("https://portal.example.com/api/scim/v2"))
 ```
 
+### PATCH
+
+`PatchUser` receives validated operations, each with a parsed path. A provider
+that stores the user as a whole can apply them with `scim.ApplyPatch`:
+
+```go
+func (p *MyProvider) PatchUser(ctx context.Context, id string, ops []scim.PatchOperation) (*scim.User, error) {
+	user, err := p.GetUser(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := scim.ApplyPatch(user, ops); err != nil {
+		return nil, err
+	}
+	return user, p.save(ctx, user)
+}
+```
+
+An add or replace whose value filter matches nothing creates the value, as
+Entra ID expects for `emails[type eq "work"].value`.
+
 ### Provider errors
 
 Return these from a provider, wrapped or not, to get the matching response.
