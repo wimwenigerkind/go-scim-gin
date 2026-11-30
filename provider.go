@@ -10,9 +10,9 @@ type Providers struct {
 
 // UserProvider https://www.rfc-editor.org/rfc/rfc7644#section-3.2
 //
-// Methods return ErrNotFound, ErrConflict, ErrTooMany or
-// ErrUnsupportedFilter, wrapped or not, to get the matching SCIM error. Any
-// other error becomes a 500 whose text is not sent to the client.
+// Methods return the sentinel errors of this package, wrapped or not, to get
+// the matching SCIM error; the README lists them. Any other error becomes a
+// 500 whose text is not sent to the client.
 type UserProvider interface {
 	// ListUsers https://www.rfc-editor.org/rfc/rfc7644#section-3.4.2
 	// ListUsers(ctx context.Context, filter *Filter, pagination Pagination) ([]User, int, error)
