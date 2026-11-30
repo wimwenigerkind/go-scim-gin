@@ -163,7 +163,19 @@ type User struct {
 	Ims []MultiValuedAttributes `json:"ims,omitempty"`
 
 	// https://www.rfc-editor.org/rfc/rfc7643#section-4.1.2
+	Photos []MultiValuedAttributes `json:"photos,omitempty"`
+
+	// https://www.rfc-editor.org/rfc/rfc7643#section-4.1.2
 	Addresses []Address `json:"addresses,omitempty"`
+
+	// https://www.rfc-editor.org/rfc/rfc7643#section-4.1.2
+	Entitlements []MultiValuedAttributes `json:"entitlements,omitempty"`
+
+	// https://www.rfc-editor.org/rfc/rfc7643#section-4.1.2
+	Roles []MultiValuedAttributes `json:"roles,omitempty"`
+
+	// https://www.rfc-editor.org/rfc/rfc7643#section-4.1.2
+	X509Certificates []MultiValuedAttributes `json:"x509Certificates,omitempty"`
 }
 
 // ListResponse https://www.rfc-editor.org/rfc/rfc7644#section-3.4.2
